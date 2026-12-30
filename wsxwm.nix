@@ -1,4 +1,4 @@
-# wsxwm + cterm for NixOS (proprietary Nvidia, no X11).
+# wsxwm + foot for NixOS (proprietary Nvidia, no X11).
 # Put this next to configuration.nix and add ./wsxwm.nix to its imports.
 { pkgs, ... }:
 
@@ -19,7 +19,7 @@ let
     propagatedBuildInputs = with pkgs; [
       fontconfig freetype pixman wayland libdrm libgbm libGL
     ];
-    mesonFlags = [ "-Ddrivers=gbm" ];
+    mesonFlags = [ "-Ddrivers=gbm" "-Ddoxygen=disabled" ];
   };
 
   # Compositor library that wsxwm is built on.
@@ -50,39 +50,24 @@ let
     postPatch = ''
       substituteInPlace Makefile \
         --replace-fail "libudev xcb xcb-composite xcb-ewmh xcb-icccm" "libudev"
-      substituteInPlace source/config.h --replace-fail dmenu_run wmenu-run
+      substituteInPlace source/config.h \
+        --replace-fail dmenu_run wmenu-run \
+        --replace-fail '"cterm"' '"foot"'
     '';
     nativeBuildInputs = [ pkgs.pkg-config ];
     buildInputs = [ neuswc ];
     installPhase = "install -Dm755 wsxwm $out/bin/wsxwm";
   };
-
-  maus = github "uint23/maus"
-    "789cdb4df801baa9cd91442ea06ee48ecae4da29"
-    "087f6rh1y3lwwyq9b6pzd1rv3h699jbnpl0b3l43z7wx0ggbc8mi";
-
-  cterm = pkgs.stdenv.mkDerivation {
-    pname = "cterm";
-    version = "unstable-2026-12-05";
-    src = github "uint23/cterm"
-      "a5e782736413fb201c7c616bf5e0b52a46c4f9b0"
-      "01an3faavdmfn918i9m543mf82yszbxpn505nwm16a2vsinasyvy";
-    # patches = [ ./my-cterm.patch ];
-    # cterm only reads BDF fonts. 16x32 suits 4K; 12x24 and 8x16 also exist.
-    postPatch = ''
-      cp -r ${maus} subprojects/libmaus
-      chmod -R u+w subprojects/libmaus
-      substituteInPlace config.def.h --replace-fail '"monospace.bdf"' \
-        '"${pkgs.spleen}/share/fonts/misc/spleen-16x32.bdf"'
-    '';
-    nativeBuildInputs = with pkgs; [ meson ninja pkg-config wayland-scanner ];
-    buildInputs = with pkgs; [ wayland wayland-protocols libxkbcommon ];
-    mesonFlags = [ "-Dwindow_backend=wayland" ];
-  };
 in
 {
-  # foot is a backup terminal in case cterm misbehaves.
-  environment.systemPackages = [ wsxwm cterm pkgs.wmenu pkgs.wlr-randr pkgs.foot ];
+  environment.systemPackages = [ wsxwm pkgs.wmenu pkgs.wlr-randr ];
+
+  # Super+Enter opens foot. Change the size here if text is too small or big.
+  programs.foot = {
+    enable = true;
+    settings.main.font = "DejaVu Sans Mono:size=16";
+  };
+  fonts.packages = [ pkgs.dejavu_fonts ];
 
   # The launcher opens the GPU and input devices, so it has to run as root.
   security.wrappers.swc-launch = {
